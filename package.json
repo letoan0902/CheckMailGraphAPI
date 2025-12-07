@@ -1,0 +1,22 @@
+{
+  "name": "checkmail-graphapi",
+  "version": "1.0.0",
+  "description": "Web application to read Outlook emails using Microsoft Graph API",
+  "main": "index.html",
+  "scripts": {
+    "start": "http-server -p 5500",
+    "dev": "http-server -p 5500"
+  },
+  "keywords": [
+    "microsoft-graph",
+    "outlook",
+    "email",
+    "oauth2"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "http-server": "^14.1.1"
+  }
+}
+

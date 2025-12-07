@@ -1,0 +1,672 @@
+// API Configuration
+const API_BASE_URL = 'https://tools.dongvanfb.net/api';
+
+// Parse credentials from format: email|password|refresh_token|client_id
+function parseCredentials(credentialLine) {
+    credentialLine = credentialLine.trim();
+
+    if (!credentialLine) {
+        return null;
+    }
+
+    const parts = credentialLine.split('|').map(p => p.trim());
+
+    if (parts.length < 1 || !parts[0]) {
+        throw new Error('Invalid format. Required: email|password|refresh_token|client_id');
+    }
+
+    const email = parts[0];
+    if (!email.includes('@')) {
+        throw new Error('Invalid email: ' + email);
+    }
+
+    const password = parts[1] || null; // Optional
+    const refreshToken = parts[2] || null;
+    const clientId = parts[3] || null;
+
+    if (!refreshToken) {
+        throw new Error('refresh_token is required (3rd part)');
+    }
+
+    if (!clientId) {
+        throw new Error('client_id is required (4th part)');
+    }
+
+    return {
+        email,
+        password, // Store but don't send in API
+        refreshToken,
+        clientId,
+        raw: credentialLine
+    };
+}
+
+// Get messages from API
+async function getMessages(email, refreshToken, clientId) {
+    const response = await fetch(`${API_BASE_URL}/graph_messages`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            email: email,
+            refresh_token: refreshToken,
+            client_id: clientId
+            // Don't send password
+        })
+    });
+
+    if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`API Error: ${response.status} - ${errorText}`);
+    }
+
+    const data = await response.json();
+
+    if (!data.status) {
+        throw new Error(data.message || 'Error getting emails');
+    }
+
+    return data;
+}
+
+// Get code from API
+async function getCode(email, refreshToken, clientId, type = 'all') {
+    const response = await fetch(`${API_BASE_URL}/graph_code`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+            email: email,
+            refresh_token: refreshToken,
+            client_id: clientId,
+            type: type
+            // Don't send password
+        })
+    });
+
+    if (!response.ok) {
+        const errorText = await response.text();
+        throw new Error(`API Error: ${response.status} - ${errorText}`);
+    }
+
+    const data = await response.json();
+
+    if (!data.status) {
+        throw new Error(data.message || 'Error getting code');
+    }
+
+    return data;
+}
+
+// Store all email data for modal
+let allEmailData = [];
+
+// Read emails from API - Support multiple emails
+async function readEmails() {
+    const loadingEl = document.getElementById('loading');
+    const resultsSection = document.getElementById('resultsSection');
+    const emailTableBody = document.getElementById('emailTableBody');
+    const credentialsInput = document.getElementById('credentialsInput').value.trim();
+
+    try {
+        if (!credentialsInput) {
+            throw new Error('Please enter credentials in textarea. Format: email|password|refresh_token|client_id');
+        }
+
+        loadingEl.style.display = 'block';
+        resultsSection.style.display = 'none';
+        if (emailTableBody) {
+            emailTableBody.innerHTML = '';
+        }
+
+        // Parse all lines
+        const lines = credentialsInput.split('\n').filter(line => line.trim());
+
+        if (lines.length === 0) {
+            throw new Error('Please enter at least one line of credentials');
+        }
+
+        console.log(`📧 Processing ${lines.length} email(s)...`);
+
+        // Reset email data
+        allEmailData = [];
+        const allResults = [];
+
+        // Process each line
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            let credential;
+            let error = null;
+
+            // Try to parse credentials
+            try {
+                credential = parseCredentials(line);
+            } catch (err) {
+                error = err.message;
+            }
+
+            if (error) {
+                // Invalid line - show error in table
+                allResults.push({
+                    email: line.substring(0, 50) + (line.length > 50 ? '...' : ''),
+                    error: error,
+                    isValid: false,
+                    lineIndex: i + 1
+                });
+                continue;
+            }
+
+            // Valid line - call API
+            try {
+                console.log(`📧 Reading emails for: ${credential.email}`);
+                const data = await getMessages(credential.email, credential.refreshToken, credential.clientId);
+
+                if (data.status && data.messages) {
+                    // Store email data for modal
+                    data.messages.forEach(msg => {
+                        allEmailData.push({
+                            email: credential.email,
+                            message: msg
+                        });
+                    });
+
+                    // Add to results
+                    data.messages.forEach((msg, msgIndex) => {
+                        allResults.push({
+                            email: credential.email,
+                            message: msg,
+                            isValid: true,
+                            lineIndex: i + 1,
+                            messageIndex: allEmailData.length - data.messages.length + msgIndex
+                        });
+                    });
+                } else {
+                    // API returned error
+                    allResults.push({
+                        email: credential.email,
+                        error: data.message || 'No emails found',
+                        isValid: false,
+                        lineIndex: i + 1
+                    });
+                }
+            } catch (apiError) {
+                // API call failed
+                allResults.push({
+                    email: credential.email,
+                    error: apiError.message,
+                    isValid: false,
+                    lineIndex: i + 1
+                });
+            }
+        }
+
+        // Display all results
+        displayEmails(allResults);
+        resultsSection.style.display = 'block';
+
+        const successCount = allResults.filter(r => r.isValid).length;
+        const errorCount = allResults.filter(r => !r.isValid).length;
+
+        if (successCount > 0) {
+            showSuccess(`Successfully loaded ${successCount} email(s)${errorCount > 0 ? `, ${errorCount} error(s)` : ''}!`);
+        } else {
+            showError(`All failed (${errorCount} error(s))`);
+        }
+
+    } catch (error) {
+        console.error('Error reading emails:', error);
+        showError('Error reading emails: ' + error.message);
+    } finally {
+        loadingEl.style.display = 'none';
+    }
+}
+
+// Get code from emails - Support multiple emails
+async function getCodeFromEmails() {
+    const loadingEl = document.getElementById('loading');
+    const resultsSection = document.getElementById('resultsSection');
+    const emailTableBody = document.getElementById('emailTableBody');
+    const credentialsInput = document.getElementById('credentialsInput').value.trim();
+    const selectedType = getSelectedType();
+
+    try {
+        if (!credentialsInput) {
+            throw new Error('Please enter credentials in textarea. Format: email|password|refresh_token|client_id');
+        }
+
+        loadingEl.style.display = 'block';
+        resultsSection.style.display = 'none';
+        if (emailTableBody) {
+            emailTableBody.innerHTML = '';
+        }
+
+        // Parse all lines
+        const lines = credentialsInput.split('\n').filter(line => line.trim());
+
+        if (lines.length === 0) {
+            throw new Error('Please enter at least one line of credentials');
+        }
+
+        console.log(`🔍 Getting code for ${lines.length} email(s), Type: ${selectedType}...`);
+
+        const allResults = [];
+
+        // Process each line
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            let credential;
+            let error = null;
+
+            // Try to parse credentials
+            try {
+                credential = parseCredentials(line);
+            } catch (err) {
+                error = err.message;
+            }
+
+            if (error) {
+                // Invalid line - show error in table
+                allResults.push({
+                    email: line.substring(0, 50) + (line.length > 50 ? '...' : ''),
+                    error: error,
+                    isValid: false,
+                    lineIndex: i + 1
+                });
+                continue;
+            }
+
+            // Valid line - call API
+            try {
+                console.log(`🔍 Getting code for: ${credential.email}, Type: ${selectedType}`);
+                const data = await getCode(credential.email, credential.refreshToken, credential.clientId, selectedType);
+
+                if (data.status && data.code) {
+                    // Success - found code
+                    allResults.push({
+                        email: credential.email,
+                        code: data.code,
+                        content: data.content || '',
+                        date: data.date || '',
+                        isValid: true,
+                        lineIndex: i + 1
+                    });
+                } else {
+                    // No code found
+                    allResults.push({
+                        email: credential.email,
+                        error: data.message || 'Code not found',
+                        isValid: false,
+                        lineIndex: i + 1
+                    });
+                }
+            } catch (apiError) {
+                // API call failed
+                allResults.push({
+                    email: credential.email,
+                    error: apiError.message,
+                    isValid: false,
+                    lineIndex: i + 1
+                });
+            }
+        }
+
+        // Display all results
+        displayCodes(allResults, selectedType);
+        resultsSection.style.display = 'block';
+
+        const successCount = allResults.filter(r => r.isValid).length;
+        const errorCount = allResults.filter(r => !r.isValid).length;
+
+        if (successCount > 0) {
+            showSuccess(`Successfully got ${successCount} code(s)${errorCount > 0 ? `, ${errorCount} error(s)` : ''}!`);
+        } else {
+            showError(`No codes found (${errorCount} error(s))`);
+        }
+
+    } catch (error) {
+        console.error('Error getting code:', error);
+        showError('Error getting code: ' + error.message);
+    } finally {
+        loadingEl.style.display = 'none';
+    }
+}
+
+// Display codes in table format
+function displayCodes(results, type) {
+    const emailTableBody = document.getElementById('emailTableBody');
+
+    if (!results || results.length === 0) {
+        emailTableBody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 20px; color: #a0aec0;">No results found.</td></tr>';
+        return;
+    }
+
+    let sttCounter = 1;
+
+    emailTableBody.innerHTML = results.map((result, index) => {
+        // If error row
+        if (!result.isValid) {
+            return `
+                <tr class="error-row">
+                    <td class="email-address">
+                        <div class="email-address-cell">
+                            <span class="email-icon">❌</span>
+                            ${escapeHtml(result.email)}
+                        </div>
+                    </td>
+                    <td class="stt">${result.lineIndex || '-'}</td>
+                    <td class="from" colspan="3" style="color: #e53e3e;">
+                        <strong>Error:</strong> ${escapeHtml(result.error || 'Invalid')}
+                    </td>
+                    <td class="code">-</td>
+                </tr>
+            `;
+        }
+
+        // Valid code row
+        const date = result.date || '';
+        const content = result.content || '';
+
+        return `
+            <tr>
+                <td class="email-address">
+                    <div class="email-address-cell">
+                        <span class="email-icon">📧</span>
+                        ${escapeHtml(result.email)}
+                    </div>
+                </td>
+                <td class="stt">${sttCounter++}</td>
+                <td class="from">Type: ${escapeHtml(type)}</td>
+                <td class="time">${escapeHtml(date)}</td>
+                <td class="content">
+                    <div class="content-preview">
+                        ${escapeHtml(content)}
+                    </div>
+                </td>
+                <td class="code">
+                    <span class="code-badge">${escapeHtml(result.code)}</span>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+// Display emails in table format
+function displayEmails(results) {
+    const emailTableBody = document.getElementById('emailTableBody');
+
+    if (!results || results.length === 0) {
+        emailTableBody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 20px; color: #a0aec0;">No emails found.</td></tr>';
+        return;
+    }
+
+    let sttCounter = 1;
+
+    emailTableBody.innerHTML = results.map((result, index) => {
+        // If error row
+        if (!result.isValid) {
+            return `
+                <tr class="error-row">
+                    <td class="email-address">
+                        <div class="email-address-cell">
+                            <span class="email-icon">❌</span>
+                            ${escapeHtml(result.email)}
+                        </div>
+                    </td>
+                    <td class="stt">${result.lineIndex || '-'}</td>
+                    <td class="from" colspan="4" style="color: #e53e3e;">
+                        <strong>Error:</strong> ${escapeHtml(result.error || 'Invalid')}
+                    </td>
+                </tr>
+            `;
+        }
+
+        // Valid email row
+        const message = result.message;
+        const from = message.from && message.from[0] ? message.from[0] : {};
+        const date = new Date(message.date);
+        const timeStr = date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+        const dateStr = date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        const fullDate = `${timeStr} - ${dateStr}`;
+
+        // Get content preview
+        let contentPreview = '';
+        let fullContent = '';
+        if (message.message) {
+            // Remove HTML tags for preview
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = message.message;
+            contentPreview = tempDiv.textContent || tempDiv.innerText || '';
+            fullContent = contentPreview;
+            contentPreview = contentPreview.substring(0, 100) + (contentPreview.length > 100 ? '...' : '');
+        }
+
+        const subject = message.subject || '(No subject)';
+        const displayContent = `${subject} - ${contentPreview}`;
+        const hasLongContent = fullContent.length > 100;
+        const messageDataIndex = result.messageIndex;
+
+        return `
+            <tr>
+                <td class="email-address">
+                    <div class="email-address-cell">
+                        <span class="email-icon">📧</span>
+                        ${escapeHtml(result.email)}
+                    </div>
+                </td>
+                <td class="stt">${sttCounter++}</td>
+                <td class="from">${escapeHtml(from.address || 'Unknown')}</td>
+                <td class="time">${fullDate}</td>
+                <td class="content">
+                    <div class="content-preview">
+                        ${escapeHtml(displayContent)}
+                        ${hasLongContent ? `<button class="view-more-btn" onclick="showEmailModal(${messageDataIndex})">Xem thêm >></button>` : ''}
+                    </div>
+                </td>
+                <td class="code">
+                    ${message.code ? `<span class="code-badge">${escapeHtml(message.code)}</span>` : '-'}
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+// Show email modal
+function showEmailModal(messageIndex) {
+    if (messageIndex < 0 || messageIndex >= allEmailData.length) {
+        return;
+    }
+
+    const emailData = allEmailData[messageIndex];
+    const message = emailData.message;
+
+    const from = message.from && message.from[0] ? message.from[0] : {};
+    const date = new Date(message.date);
+    const timeStr = date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+    const dateStr = date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const fullDate = `${timeStr} - ${dateStr}`;
+
+    // Get message content
+    let messageContent = message.message || '';
+
+    // Create modal
+    const modal = document.createElement('div');
+    modal.className = 'email-modal';
+    modal.innerHTML = `
+        <div class="modal-content">
+                <div class="modal-header">
+                <h2>Email Details</h2>
+                <button class="modal-close" onclick="closeEmailModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="modal-info">
+                    <p><strong>Email:</strong> ${escapeHtml(emailData.email)}</p>
+                    <p><strong>From:</strong> ${escapeHtml(from.name || '')} &lt;${escapeHtml(from.address || 'Unknown')}&gt;</p>
+                    <p><strong>Subject:</strong> ${escapeHtml(message.subject || '(No subject)')}</p>
+                    <p><strong>Time:</strong> ${fullDate}</p>
+                    ${message.code ? `<p><strong>Code:</strong> <span class="code-badge">${escapeHtml(message.code)}</span></p>` : ''}
+                </div>
+                <div class="modal-message">
+                    <h3>Content:</h3>
+                    <div class="message-content">${messageContent}</div>
+                </div>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(modal);
+
+    // Close on background click
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+            closeEmailModal();
+        }
+    });
+
+    // Close on ESC key
+    document.addEventListener('keydown', function escHandler(e) {
+        if (e.key === 'Escape') {
+            closeEmailModal();
+            document.removeEventListener('keydown', escHandler);
+        }
+    });
+}
+
+// Close email modal
+function closeEmailModal() {
+    const modal = document.querySelector('.email-modal');
+    if (modal) {
+        modal.remove();
+    }
+}
+
+// Get selected type for code API
+function getSelectedType() {
+    const checkboxes = document.querySelectorAll('.platform-checkboxes input[type="checkbox"]:checked');
+    const checked = Array.from(checkboxes).map(cb => cb.value);
+
+    // If auto is checked or nothing checked, return 'all'
+    if (checked.length === 0 || checked.includes('auto')) {
+        return 'all';
+    }
+
+    // Return first checked type (excluding 'auto')
+    const types = checked.filter(t => t !== 'auto');
+    return types.length > 0 ? types[0] : 'all';
+}
+
+// Clear results
+function clearResults() {
+    const resultsSection = document.getElementById('resultsSection');
+    const emailTableBody = document.getElementById('emailTableBody');
+    if (resultsSection) {
+        resultsSection.style.display = 'none';
+    }
+    if (emailTableBody) {
+        emailTableBody.innerHTML = '';
+    }
+}
+
+// Show error message
+function showError(message) {
+    const existingError = document.querySelector('.error-message');
+    if (existingError) {
+        existingError.remove();
+    }
+
+    const errorDiv = document.createElement('div');
+    errorDiv.className = 'error-message';
+    errorDiv.textContent = message;
+    document.querySelector('.container').appendChild(errorDiv);
+
+    setTimeout(() => {
+        errorDiv.remove();
+    }, 5000);
+}
+
+// Show success message
+function showSuccess(message) {
+    const existingSuccess = document.querySelector('.success-message');
+    if (existingSuccess) {
+        existingSuccess.remove();
+    }
+
+    const successDiv = document.createElement('div');
+    successDiv.className = 'success-message';
+    successDiv.textContent = message;
+    document.querySelector('.container').appendChild(successDiv);
+
+    setTimeout(() => {
+        successDiv.remove();
+    }, 5000);
+}
+
+// Escape HTML to prevent XSS
+function escapeHtml(text) {
+    if (!text) return '';
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+// Initialize on page load
+document.addEventListener('DOMContentLoaded', () => {
+    console.log('=== Check Mail Graph API - Using External API ===');
+    console.log('API Base URL:', API_BASE_URL);
+    console.log('Current URL:', window.location.href);
+    console.log('==================================================');
+
+    // Set up event listeners
+    document.getElementById('readEmailBtn').addEventListener('click', readEmails);
+    document.getElementById('getCodeBtn').addEventListener('click', getCodeFromEmails);
+
+    // Handle credentials input change
+    document.getElementById('credentialsInput').addEventListener('blur', () => {
+        const value = document.getElementById('credentialsInput').value.trim();
+        if (value) {
+            try {
+                const lines = value.split('\n').filter(line => line.trim());
+                if (lines.length > 0) {
+                    parseCredentials(lines[0]);
+                }
+            } catch (error) {
+                console.log('Validation:', error.message);
+            }
+        }
+    });
+
+    // Enter key to submit
+    document.getElementById('credentialsInput').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter' && e.ctrlKey) {
+            readEmails();
+        }
+    });
+
+    // Handle type checkboxes - only allow one selection (except auto)
+    const typeCheckboxes = document.querySelectorAll('.type-checkbox');
+    typeCheckboxes.forEach(checkbox => {
+        checkbox.addEventListener('change', (e) => {
+            if (e.target.checked) {
+                // Uncheck auto if another type is selected
+                document.getElementById('typeAuto').checked = false;
+                // Uncheck other type checkboxes
+                typeCheckboxes.forEach(cb => {
+                    if (cb !== e.target) {
+                        cb.checked = false;
+                    }
+                });
+            }
+        });
+    });
+
+    // Handle auto checkbox
+    document.getElementById('typeAuto').addEventListener('change', (e) => {
+        if (e.target.checked) {
+            // Uncheck all other type checkboxes
+            typeCheckboxes.forEach(cb => {
+                cb.checked = false;
+            });
+        }
+    });
+});
