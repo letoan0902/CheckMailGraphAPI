@@ -8,11 +8,23 @@
 </head>
 <body>
     <div class="container">
+        <!-- Instructions -->
+        <div class="section instruction-section">
+            <div class="instruction-box">
+                <strong>📋 Instructions:</strong>
+                <ol>
+                    <li>Copy the code at the beginning of each order and paste it here, OR paste email in format: <code>email|password|refresh_token|client_id</code></li>
+                    <li>Click <strong>Decode</strong> to display the email list</li>
+                    <li>Use <strong>Read</strong>, <strong>Code</strong>, or <strong>Format</strong> buttons as needed</li>
+                </ol>
+            </div>
+        </div>
+
         <div class="section">
-            <label class="label">🔓 Combo Codes (one per line):</label>
-            <textarea id="comboCodeInput" class="textarea-input" placeholder="14012026ABC123D&#10;15012026XYZ789F"></textarea>
+            <label class="label">🔓 Combo Codes or Credentials (one per line):</label>
+            <textarea id="comboCodeInput" class="textarea-input" placeholder="Enter combo code:&#10;14012026ABC123D&#10;&#10;Or direct credentials:&#10;email@outlook.com|password|refresh_token|client_id"></textarea>
             <div class="decode-actions">
-                <button class="btn-action btn-decode" id="decodeBtn">🔓 Decode</button>
+                <button class="btn-action btn-decode" id="decodeBtn">🔓 Decode / Load</button>
                 <span class="decode-status" id="decodeStatus"></span>
             </div>
         </div>

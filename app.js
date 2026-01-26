@@ -628,52 +628,97 @@ async function decodeComboCode(code) {
     return await response.json();
 }
 
-// Decode all combo codes from textarea
+// Check if line is direct credentials format (contains | separator and email)
+function isDirectCredentials(line) {
+    const parts = line.split('|');
+    // Must have at least 4 parts and first part looks like email
+    return parts.length >= 4 && parts[0].includes('@');
+}
+
+// Check if line is combo code format (15 chars: 8 digits + 7 alphanumeric)
+function isComboCode(line) {
+    const trimmed = line.trim();
+    if (trimmed.length !== 15) return false;
+    const datePart = trimmed.substring(0, 8);
+    const randomPart = trimmed.substring(8);
+    return /^\d{8}$/.test(datePart) && /^[A-Za-z0-9]{7}$/.test(randomPart);
+}
+
+// Decode all codes or load direct credentials from textarea
 async function decodeAllCodes() {
     const comboCodeInput = document.getElementById('comboCodeInput');
     const decodeStatus = document.getElementById('decodeStatus');
     const decodedSection = document.getElementById('decodedSection');
     const loadingEl = document.getElementById('loading');
 
-    const codes = comboCodeInput.value.trim().split('\n').filter(c => c.trim());
+    const lines = comboCodeInput.value.trim().split('\n').filter(c => c.trim());
 
-    if (codes.length === 0) {
-        decodeStatus.textContent = '❌ Please enter combo codes';
+    if (lines.length === 0) {
+        decodeStatus.textContent = '❌ Please enter combo codes or credentials';
         decodeStatus.className = 'decode-status error';
         return;
     }
 
     try {
         loadingEl.style.display = 'block';
-        decodeStatus.textContent = '⏳ Decoding...';
+        decodeStatus.textContent = '⏳ Processing...';
         decodeStatus.className = 'decode-status loading';
         decodedEmails = [];
 
-        let successCount = 0;
+        let decodedCount = 0;
+        let directCount = 0;
         let errorCount = 0;
 
-        for (const code of codes) {
-            try {
-                console.log(`🔓 Decoding: ${code}`);
-                const result = await decodeComboCode(code);
-
-                if (result.success && result.emails) {
-                    result.emails.forEach(email => {
-                        decodedEmails.push({
-                            email: email.email,
-                            password: email.password || '',
-                            token: email.token,
-                            clientId: email.clientId,
-                            forwardEmail: email.forwardEmail || ''
-                        });
+        for (const line of lines) {
+            const trimmedLine = line.trim();
+            
+            // Check if direct credentials format
+            if (isDirectCredentials(trimmedLine)) {
+                try {
+                    const parts = trimmedLine.split('|');
+                    decodedEmails.push({
+                        email: parts[0].trim(),
+                        password: parts[1] ? parts[1].trim() : '',
+                        token: parts[2] ? parts[2].trim() : '',
+                        clientId: parts[3] ? parts[3].trim() : '',
+                        forwardEmail: parts[4] ? parts[4].trim() : ''
                     });
-                    successCount += result.emails.length;
-                } else {
-                    console.error(`Decode failed for ${code}:`, result.error);
+                    directCount++;
+                    console.log(`📧 Loaded direct: ${parts[0]}`);
+                } catch (err) {
+                    console.error(`Parse error for ${trimmedLine}:`, err);
                     errorCount++;
                 }
-            } catch (err) {
-                console.error(`Decode error for ${code}:`, err);
+            }
+            // Check if combo code format
+            else if (isComboCode(trimmedLine)) {
+                try {
+                    console.log(`🔓 Decoding: ${trimmedLine}`);
+                    const result = await decodeComboCode(trimmedLine);
+
+                    if (result.success && result.emails) {
+                        result.emails.forEach(email => {
+                            decodedEmails.push({
+                                email: email.email,
+                                password: email.password || '',
+                                token: email.token,
+                                clientId: email.clientId,
+                                forwardEmail: email.forwardEmail || ''
+                            });
+                        });
+                        decodedCount += result.emails.length;
+                    } else {
+                        console.error(`Decode failed for ${trimmedLine}:`, result.error);
+                        errorCount++;
+                    }
+                } catch (err) {
+                    console.error(`Decode error for ${trimmedLine}:`, err);
+                    errorCount++;
+                }
+            }
+            // Unknown format
+            else {
+                console.warn(`Unknown format: ${trimmedLine}`);
                 errorCount++;
             }
         }
@@ -681,17 +726,24 @@ async function decodeAllCodes() {
         if (decodedEmails.length > 0) {
             displayDecodedEmails();
             decodedSection.style.display = 'block';
-            decodeStatus.textContent = `✓ Decoded ${decodedEmails.length} emails${errorCount > 0 ? ` (${errorCount} errors)` : ''}`;
+            
+            // Build status message
+            let statusParts = [];
+            if (decodedCount > 0) statusParts.push(`${decodedCount} decoded`);
+            if (directCount > 0) statusParts.push(`${directCount} loaded`);
+            if (errorCount > 0) statusParts.push(`${errorCount} errors`);
+            
+            decodeStatus.textContent = `✓ ${decodedEmails.length} emails (${statusParts.join(', ')})`;
             decodeStatus.className = 'decode-status';
         } else {
-            decodeStatus.textContent = '❌ No emails decoded. Check your codes.';
+            decodeStatus.textContent = '❌ No valid emails found. Check your input format.';
             decodeStatus.className = 'decode-status error';
             decodedSection.style.display = 'none';
         }
 
     } catch (error) {
-        console.error('Decode error:', error);
-        decodeStatus.textContent = '❌ Decode failed: ' + error.message;
+        console.error('Process error:', error);
+        decodeStatus.textContent = '❌ Failed: ' + error.message;
         decodeStatus.className = 'decode-status error';
     } finally {
         loadingEl.style.display = 'none';
