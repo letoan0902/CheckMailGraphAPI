@@ -1,6 +1,6 @@
 // API Configuration
 const API_BASE_URL = 'https://tools.dongvanfb.net/api';
-const DECODE_API_URL = 'https://us-central1-convertemailt.cloudfunctions.net/decode';
+const DECODE_API_URL = 'https://emaildecodert.web.app/api/decode';
 
 // Store decoded emails
 let decodedEmails = [];
