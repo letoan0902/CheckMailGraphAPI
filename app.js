@@ -1,5 +1,9 @@
 // API Configuration
 const API_BASE_URL = 'https://tools.dongvanfb.net/api';
+const DECODE_API_URL = 'https://us-central1-convertemailt.cloudfunctions.net/decode';
+
+// Store decoded emails
+let decodedEmails = [];
 
 // Parse credentials from format: email|password|refresh_token|client_id
 function parseCredentials(credentialLine) {
@@ -610,6 +614,149 @@ function escapeHtml(text) {
     return div.innerHTML;
 }
 
+// ============================================
+// DECODE FUNCTIONS
+// ============================================
+
+// Call decode API from EmailDecoder
+async function decodeComboCode(code) {
+    const response = await fetch(DECODE_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code: code.trim() })
+    });
+    return await response.json();
+}
+
+// Decode all combo codes from textarea
+async function decodeAllCodes() {
+    const comboCodeInput = document.getElementById('comboCodeInput');
+    const decodeStatus = document.getElementById('decodeStatus');
+    const decodedSection = document.getElementById('decodedSection');
+    const loadingEl = document.getElementById('loading');
+
+    const codes = comboCodeInput.value.trim().split('\n').filter(c => c.trim());
+
+    if (codes.length === 0) {
+        decodeStatus.textContent = '❌ Please enter combo codes';
+        decodeStatus.className = 'decode-status error';
+        return;
+    }
+
+    try {
+        loadingEl.style.display = 'block';
+        decodeStatus.textContent = '⏳ Decoding...';
+        decodeStatus.className = 'decode-status loading';
+        decodedEmails = [];
+
+        let successCount = 0;
+        let errorCount = 0;
+
+        for (const code of codes) {
+            try {
+                console.log(`🔓 Decoding: ${code}`);
+                const result = await decodeComboCode(code);
+
+                if (result.success && result.emails) {
+                    result.emails.forEach(email => {
+                        decodedEmails.push({
+                            email: email.email,
+                            password: email.password || '',
+                            token: email.token,
+                            clientId: email.clientId,
+                            forwardEmail: email.forwardEmail || ''
+                        });
+                    });
+                    successCount += result.emails.length;
+                } else {
+                    console.error(`Decode failed for ${code}:`, result.error);
+                    errorCount++;
+                }
+            } catch (err) {
+                console.error(`Decode error for ${code}:`, err);
+                errorCount++;
+            }
+        }
+
+        if (decodedEmails.length > 0) {
+            displayDecodedEmails();
+            decodedSection.style.display = 'block';
+            decodeStatus.textContent = `✓ Decoded ${decodedEmails.length} emails${errorCount > 0 ? ` (${errorCount} errors)` : ''}`;
+            decodeStatus.className = 'decode-status';
+        } else {
+            decodeStatus.textContent = '❌ No emails decoded. Check your codes.';
+            decodeStatus.className = 'decode-status error';
+            decodedSection.style.display = 'none';
+        }
+
+    } catch (error) {
+        console.error('Decode error:', error);
+        decodeStatus.textContent = '❌ Decode failed: ' + error.message;
+        decodeStatus.className = 'decode-status error';
+    } finally {
+        loadingEl.style.display = 'none';
+    }
+}
+
+// Display decoded emails in list
+function displayDecodedEmails() {
+    const listEl = document.getElementById('decodedEmailList');
+    
+    listEl.innerHTML = decodedEmails.map((email, index) => `
+        <div class="decoded-email-row">
+            <div class="decoded-email-info">
+                <input type="checkbox" class="decoded-email-checkbox" data-index="${index}" checked>
+                <span class="decoded-email-address">${escapeHtml(email.email)}</span>
+            </div>
+            <div class="decoded-email-actions">
+                <button class="btn-small btn-read-small" onclick="readSingleEmail(${index})">📧 Read</button>
+                <button class="btn-small btn-code-small" onclick="getCodeSingle(${index})">🔑 Code</button>
+                <button class="btn-small btn-format-small" onclick="copyFormatSingle(${index})">📋 Format</button>
+            </div>
+        </div>
+    `).join('');
+}
+
+// Read mailbox for single email
+async function readSingleEmail(index) {
+    if (index < 0 || index >= decodedEmails.length) return;
+
+    const email = decodedEmails[index];
+    const credential = `${email.email}|${email.password}|${email.token}|${email.clientId}`;
+    
+    // Set credentials input and call readEmails
+    document.getElementById('credentialsInput').value = credential;
+    readEmails();
+}
+
+// Get code for single email
+async function getCodeSingle(index) {
+    if (index < 0 || index >= decodedEmails.length) return;
+
+    const email = decodedEmails[index];
+    const credential = `${email.email}|${email.password}|${email.token}|${email.clientId}`;
+    
+    // Set credentials input and call getCodeFromEmails
+    document.getElementById('credentialsInput').value = credential;
+    getCodeFromEmails();
+}
+
+// Copy full format for single email
+function copyFormatSingle(index) {
+    if (index < 0 || index >= decodedEmails.length) return;
+
+    const email = decodedEmails[index];
+    const format = `${email.email}|${email.password}|${email.token}|${email.clientId}`;
+    
+    navigator.clipboard.writeText(format).then(() => {
+        showSuccess(`Copied: ${email.email}`);
+    }).catch(() => {
+        showError('Failed to copy to clipboard');
+    });
+}
+
+
+
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', () => {
     console.log('=== Check Mail Graph API - Using External API ===');
@@ -620,6 +767,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Set up event listeners
     document.getElementById('readEmailBtn').addEventListener('click', readEmails);
     document.getElementById('getCodeBtn').addEventListener('click', getCodeFromEmails);
+    document.getElementById('decodeBtn').addEventListener('click', decodeAllCodes);
 
     // Handle credentials input change
     document.getElementById('credentialsInput').addEventListener('blur', () => {

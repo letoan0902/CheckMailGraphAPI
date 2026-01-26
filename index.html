@@ -9,6 +9,22 @@
 <body>
     <div class="container">
         <div class="section">
+            <label class="label">🔓 Combo Codes (one per line):</label>
+            <textarea id="comboCodeInput" class="textarea-input" placeholder="14012026ABC123D&#10;15012026XYZ789F"></textarea>
+            <div class="decode-actions">
+                <button class="btn-action btn-decode" id="decodeBtn">🔓 Decode</button>
+                <span class="decode-status" id="decodeStatus"></span>
+            </div>
+        </div>
+
+        <div class="section decoded-section" id="decodedSection" style="display: none;">
+            <label class="label">✓ Decoded Emails:</label>
+            <div class="decoded-email-list" id="decodedEmailList">
+                <!-- Email rows will be inserted here -->
+            </div>
+        </div>
+
+        <div class="section">
             <div class="type-get-wrapper">
                 <div>
                     <label class="label">Type Get:</label>
@@ -18,11 +34,6 @@
                             <span class="btn-teal">Graph API</span>
                         </label>
                     </div>
-                </div>
-                <div>
-                    <button class="btn-decode" id="decodeEmailBtn" onclick="window.open('https://emaildecodert.web.app/', '_blank')">
-                        Decode Email
-                    </button>
                 </div>
             </div>
         </div>
