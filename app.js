@@ -717,41 +717,145 @@ function displayDecodedEmails() {
     `).join('');
 }
 
-// Read mailbox for single email
+// Show result modal
+function showResultModal(title, content) {
+    const modal = document.getElementById('resultModal');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalBody = document.getElementById('modalBody');
+    
+    modalTitle.textContent = title;
+    modalBody.innerHTML = content;
+    modal.style.display = 'flex';
+}
+
+// Close result modal
+function closeResultModal() {
+    const modal = document.getElementById('resultModal');
+    modal.style.display = 'none';
+}
+
+// Read mailbox for single email - show in modal
 async function readSingleEmail(index) {
     if (index < 0 || index >= decodedEmails.length) return;
 
     const email = decodedEmails[index];
-    const credential = `${email.email}|${email.password}|${email.token}|${email.clientId}`;
+    const loadingEl = document.getElementById('loading');
     
-    // Set credentials input and call readEmails
-    document.getElementById('credentialsInput').value = credential;
-    readEmails();
+    try {
+        loadingEl.style.display = 'block';
+        
+        console.log(`📧 Reading emails for: ${email.email}`);
+        const data = await getMessages(email.email, email.token, email.clientId);
+        
+        let content = '';
+        if (data.status && data.messages && data.messages.length > 0) {
+            content = '<div class="modal-email-list">';
+            data.messages.forEach((msg, i) => {
+                const from = msg.from && msg.from[0] ? msg.from[0] : {};
+                const date = new Date(msg.date);
+                const timeStr = date.toLocaleString('vi-VN');
+                const subject = msg.subject || '(No subject)';
+                
+                // Get content preview
+                let msgContent = '';
+                if (msg.message) {
+                    const tempDiv = document.createElement('div');
+                    tempDiv.innerHTML = msg.message;
+                    msgContent = tempDiv.textContent || tempDiv.innerText || '';
+                }
+                
+                content += `
+                    <div class="modal-email-item">
+                        <div class="modal-email-header">
+                            <strong>${escapeHtml(subject)}</strong>
+                            <span class="modal-email-time">${timeStr}</span>
+                        </div>
+                        <div class="modal-email-from">From: ${escapeHtml(from.address || 'Unknown')}</div>
+                        <div class="modal-email-content">${escapeHtml(msgContent.substring(0, 300))}${msgContent.length > 300 ? '...' : ''}</div>
+                        ${msg.code ? `<div class="modal-email-code">Code: <span class="code-badge">${escapeHtml(msg.code)}</span></div>` : ''}
+                    </div>
+                `;
+            });
+            content += '</div>';
+        } else {
+            content = '<p class="modal-no-data">No emails found.</p>';
+        }
+        
+        showResultModal(`📧 Mailbox: ${email.email}`, content);
+        
+    } catch (error) {
+        console.error('Error reading emails:', error);
+        showResultModal(`❌ Error`, `<p class="modal-error">Failed to read emails: ${escapeHtml(error.message)}</p>`);
+    } finally {
+        loadingEl.style.display = 'none';
+    }
 }
 
-// Get code for single email
+// Get code for single email - show in modal
 async function getCodeSingle(index) {
     if (index < 0 || index >= decodedEmails.length) return;
 
     const email = decodedEmails[index];
-    const credential = `${email.email}|${email.password}|${email.token}|${email.clientId}`;
+    const loadingEl = document.getElementById('loading');
     
-    // Set credentials input and call getCodeFromEmails
-    document.getElementById('credentialsInput').value = credential;
-    getCodeFromEmails();
+    try {
+        loadingEl.style.display = 'block';
+        
+        console.log(`🔑 Getting code for: ${email.email}`);
+        const data = await getCode(email.email, email.token, email.clientId, 'all');
+        
+        let content = '';
+        if (data.status && data.code) {
+            content = `
+                <div class="modal-code-result">
+                    <p>Found code for <strong>${escapeHtml(email.email)}</strong></p>
+                    <div class="modal-code-display">
+                        <span class="code-badge-large">${escapeHtml(data.code)}</span>
+                        <button class="btn-small btn-copy-modal" onclick="copyToClipboardSimple('${escapeHtml(data.code)}')">📋 Copy</button>
+                    </div>
+                    ${data.content ? `<p class="modal-code-context">${escapeHtml(data.content.substring(0, 200))}</p>` : ''}
+                </div>
+            `;
+        } else {
+            content = `<p class="modal-no-data">No code found for this email.</p>`;
+        }
+        
+        showResultModal(`🔑 Code: ${email.email}`, content);
+        
+    } catch (error) {
+        console.error('Error getting code:', error);
+        showResultModal(`❌ Error`, `<p class="modal-error">Failed to get code: ${escapeHtml(error.message)}</p>`);
+    } finally {
+        loadingEl.style.display = 'none';
+    }
 }
 
-// Copy full format for single email
+// Copy full format for single email - show in modal
 function copyFormatSingle(index) {
     if (index < 0 || index >= decodedEmails.length) return;
 
     const email = decodedEmails[index];
     const format = `${email.email}|${email.password}|${email.token}|${email.clientId}`;
     
-    navigator.clipboard.writeText(format).then(() => {
-        showSuccess(`Copied: ${email.email}`);
+    const content = `
+        <div class="modal-format-result">
+            <p>Full format for <strong>${escapeHtml(email.email)}</strong>:</p>
+            <div class="modal-format-display">
+                <code class="format-code">${escapeHtml(format)}</code>
+            </div>
+            <button class="btn-action btn-copy-format" onclick="copyToClipboardSimple(\`${escapeHtml(format)}\`)">📋 Copy to Clipboard</button>
+        </div>
+    `;
+    
+    showResultModal(`📋 Format: ${email.email}`, content);
+}
+
+// Simple copy to clipboard
+function copyToClipboardSimple(text) {
+    navigator.clipboard.writeText(text).then(() => {
+        showSuccess('Copied to clipboard!');
     }).catch(() => {
-        showError('Failed to copy to clipboard');
+        showError('Failed to copy');
     });
 }
 
@@ -759,62 +863,32 @@ function copyFormatSingle(index) {
 
 // Initialize on page load
 document.addEventListener('DOMContentLoaded', () => {
-    console.log('=== Check Mail Graph API - Using External API ===');
+    console.log('=== Check Mail Graph API - Decode & Check ===');
     console.log('API Base URL:', API_BASE_URL);
-    console.log('Current URL:', window.location.href);
-    console.log('==================================================');
+    console.log('Decode API URL:', DECODE_API_URL);
+    console.log('=============================================');
 
-    // Set up event listeners
-    document.getElementById('readEmailBtn').addEventListener('click', readEmails);
-    document.getElementById('getCodeBtn').addEventListener('click', getCodeFromEmails);
-    document.getElementById('decodeBtn').addEventListener('click', decodeAllCodes);
+    // Set up decode button
+    const decodeBtn = document.getElementById('decodeBtn');
+    if (decodeBtn) {
+        decodeBtn.addEventListener('click', decodeAllCodes);
+    }
 
-    // Handle credentials input change
-    document.getElementById('credentialsInput').addEventListener('blur', () => {
-        const value = document.getElementById('credentialsInput').value.trim();
-        if (value) {
-            try {
-                const lines = value.split('\n').filter(line => line.trim());
-                if (lines.length > 0) {
-                    parseCredentials(lines[0]);
-                }
-            } catch (error) {
-                console.log('Validation:', error.message);
-            }
-        }
-    });
-
-    // Enter key to submit
-    document.getElementById('credentialsInput').addEventListener('keypress', (e) => {
-        if (e.key === 'Enter' && e.ctrlKey) {
-            readEmails();
-        }
-    });
-
-    // Handle type checkboxes - only allow one selection (except auto)
-    const typeCheckboxes = document.querySelectorAll('.type-checkbox');
-    typeCheckboxes.forEach(checkbox => {
-        checkbox.addEventListener('change', (e) => {
-            if (e.target.checked) {
-                // Uncheck auto if another type is selected
-                document.getElementById('typeAuto').checked = false;
-                // Uncheck other type checkboxes
-                typeCheckboxes.forEach(cb => {
-                    if (cb !== e.target) {
-                        cb.checked = false;
-                    }
-                });
+    // Close modal on background click
+    const resultModal = document.getElementById('resultModal');
+    if (resultModal) {
+        resultModal.addEventListener('click', (e) => {
+            if (e.target === resultModal) {
+                closeResultModal();
             }
         });
-    });
+    }
 
-    // Handle auto checkbox
-    document.getElementById('typeAuto').addEventListener('change', (e) => {
-        if (e.target.checked) {
-            // Uncheck all other type checkboxes
-            typeCheckboxes.forEach(cb => {
-                cb.checked = false;
-            });
+    // Close modal on ESC key
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            closeResultModal();
         }
     });
 });
+

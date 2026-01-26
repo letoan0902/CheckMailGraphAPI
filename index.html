@@ -24,131 +24,28 @@
             </div>
         </div>
 
-        <div class="section">
-            <div class="type-get-wrapper">
-                <div>
-                    <label class="label">Type Get:</label>
-                    <div class="radio-group">
-                        <label class="radio-option">
-                            <input type="radio" name="apiType" value="graph" id="graphRadio" checked>
-                            <span class="btn-teal">Graph API</span>
-                        </label>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="section">
-            <label class="label">Type (for Get Code):</label>
-            <div class="platform-checkboxes">
-                <label class="checkbox-option">
-                    <input type="checkbox" value="auto" checked id="typeAuto">
-                    <span class="btn-teal">Auto</span>
-                </label>
-                <label class="checkbox-option">
-                    <input type="checkbox" value="facebook" class="type-checkbox">
-                    <span class="btn-teal">Facebook</span>
-                </label>
-                <label class="checkbox-option">
-                    <input type="checkbox" value="instagram" class="type-checkbox">
-                    <span class="btn-teal">Instagram</span>
-                </label>
-                <label class="checkbox-option">
-                    <input type="checkbox" value="twitter" class="type-checkbox">
-                    <span class="btn-teal">Twitter</span>
-                </label>
-                <label class="checkbox-option">
-                    <input type="checkbox" value="apple" class="type-checkbox">
-                    <span class="btn-teal">Apple</span>
-                </label>
-                <label class="checkbox-option">
-                    <input type="checkbox" value="tiktok" class="type-checkbox">
-                    <span class="btn-teal">Tiktok</span>
-                </label>
-                <label class="checkbox-option">
-                    <input type="checkbox" value="amazon" class="type-checkbox">
-                    <span class="btn-teal">Amazon</span>
-                </label>
-                <label class="checkbox-option">
-                    <input type="checkbox" value="lazada" class="type-checkbox">
-                    <span class="btn-teal">Lazada</span>
-                </label>
-                <label class="checkbox-option">
-                    <input type="checkbox" value="shopee" class="type-checkbox">
-                    <span class="btn-teal">Shopee</span>
-                </label>
-                <label class="checkbox-option">
-                    <input type="checkbox" value="kakaotalk" class="type-checkbox">
-                    <span class="btn-teal">KakaoTalk</span>
-                </label>
-                <label class="checkbox-option">
-                    <input type="checkbox" value="telegram" class="type-checkbox">
-                    <span class="btn-teal">Telegram</span>
-                </label>
-                <label class="checkbox-option">
-                    <input type="checkbox" value="google" class="type-checkbox">
-                    <span class="btn-teal">Google</span>
-                </label>
-                <label class="checkbox-option">
-                    <input type="checkbox" value="wechat" class="type-checkbox">
-                    <span class="btn-teal">WeChat</span>
-                </label>
-            </div>
-        </div>
-
-        <div class="section">
-            <label class="label">Enter Email (Credentials):</label>
-            <textarea id="credentialsInput" class="textarea-input" placeholder="email|password|refresh_token|client_id"></textarea>
-            <div class="help-text-wrapper">
-                <div class="help-text">
-                    <strong>Format:</strong> email|password|refresh_token|client_id (one email per line)<br>
-                    <strong>How to get full format:</strong><br>
-                    1. If you have a code, click <strong>"🔓 Decode Email"</strong> button above to open <a href="https://emaildecodert.web.app/" target="_blank" style="color: #2dd4bf;">emaildecodert.web.app</a><br>
-                    2. Paste your code into the decoder and click "Decode Codes"<br>
-                    3. Copy the decoded email format and paste it here<br>
-                    <strong>Example:</strong><br>
-                    user1@outlook.com|password1|refresh_token1|client-id<br>
-                    user2@outlook.com|password2|refresh_token2|client-id<br>
-                    <strong>Note:</strong> Password can be empty but still need | separator. Invalid lines will show errors.
-                </div>
-                <div class="action-buttons-inline">
-                    <button class="btn-action btn-read" id="readEmailBtn">Read Mailbox</button>
-                    <button class="btn-action btn-code" id="getCodeBtn">Get Code</button>
-                </div>
-            </div>
-        </div>
-
-        <div class="section footer-section">
-            <label class="checkbox-option">
-                <input type="checkbox" id="removeDuplicate">
-                <span>Remove duplicate</span>
-            </label>
-        </div>
-
-        <div class="results-section" id="resultsSection" style="display: none;">
-            <div class="table-container">
-                <table class="email-table">
-                    <thead>
-                        <tr>
-                            <th>Mail</th>
-                            <th>STT</th>
-                            <th>From</th>
-                            <th>Time</th>
-                            <th>Content</th>
-                            <th>Code</th>
-                        </tr>
-                    </thead>
-                    <tbody id="emailTableBody">
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
         <div class="loading" id="loading" style="display: none;">
             <div class="spinner"></div>
             <p>Loading...</p>
         </div>
     </div>
+
+    <!-- Result Modal -->
+    <div class="result-modal" id="resultModal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalTitle">Result</h2>
+                <button class="modal-close" onclick="closeResultModal()">&times;</button>
+            </div>
+            <div class="modal-body" id="modalBody">
+                <!-- Content will be inserted here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden inputs for legacy functions -->
+    <input type="hidden" id="credentialsInput" value="">
+    <input type="hidden" id="typeAuto" value="auto" checked>
 
     <script src="app.js"></script>
 </body>
