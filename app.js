@@ -1,6 +1,7 @@
 // API Configuration
 const API_BASE_URL = 'https://tools.dongvanfb.net/api';
 const DECODE_API_URL = 'https://emaildecodert.web.app/api/decode';
+const LOOKUP_API_URL = 'https://emaildecodert.web.app/api/lookup';
 
 // Store decoded emails
 let decodedEmails = [];
@@ -636,6 +637,30 @@ function isComboCode(line) {
     return /^\d{8}$/.test(datePart) && /^[A-Za-z0-9]{7}$/.test(randomPart);
 }
 
+// Check if line is email-only format (contains @ but no | separator)
+function isEmailOnly(line) {
+    const trimmed = line.trim();
+    return trimmed.includes('@') && !trimmed.includes('|');
+}
+
+// Lookup email from database via API
+async function lookupEmail(email) {
+    const response = await fetch(LOOKUP_API_URL, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ email: email.trim() })
+    });
+
+    if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || 'Email not found');
+    }
+
+    return await response.json();
+}
+
 // Decode all codes or load direct credentials from textarea
 async function decodeAllCodes() {
     const comboCodeInput = document.getElementById('comboCodeInput');
@@ -659,6 +684,7 @@ async function decodeAllCodes() {
 
         let decodedCount = 0;
         let directCount = 0;
+        let lookupCount = 0;
         let errorCount = 0;
 
         for (const line of lines) {
@@ -703,6 +729,27 @@ async function decodeAllCodes() {
                     errorCount++;
                 }
             }
+            // Check if email-only format (lookup from database)
+            else if (isEmailOnly(trimmedLine)) {
+                try {
+                    const result = await lookupEmail(trimmedLine);
+
+                    if (result.success && result.email) {
+                        decodedEmails.push({
+                            email: result.email.email,
+                            password: result.email.password || '',
+                            token: result.email.token || '',
+                            clientId: result.email.clientId || '',
+                            forwardEmail: result.email.forwardEmail || ''
+                        });
+                        lookupCount++;
+                    } else {
+                        errorCount++;
+                    }
+                } catch (err) {
+                    errorCount++;
+                }
+            }
             // Unknown format
             else {
                 errorCount++;
@@ -717,6 +764,7 @@ async function decodeAllCodes() {
             let statusParts = [];
             if (decodedCount > 0) statusParts.push(`${decodedCount} decoded`);
             if (directCount > 0) statusParts.push(`${directCount} loaded`);
+            if (lookupCount > 0) statusParts.push(`${lookupCount} found`);
             if (errorCount > 0) statusParts.push(`${errorCount} errors`);
             
             decodeStatus.textContent = `✓ ${decodedEmails.length} emails (${statusParts.join(', ')})`;
