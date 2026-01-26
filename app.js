@@ -786,16 +786,21 @@ function closeResultModal() {
     modal.style.display = 'none';
 }
 
-// Read mailbox for single email - show in modal
+// Read mailbox for single email - show in modal with loading
 async function readSingleEmail(index) {
     if (index < 0 || index >= decodedEmails.length) return;
 
     const email = decodedEmails[index];
-    const loadingEl = document.getElementById('loading');
+    
+    // Show modal immediately with loading spinner
+    showResultModal(`📧 Mailbox: ${email.email}`, `
+        <div class="modal-loading">
+            <div class="spinner"></div>
+            <p>Loading emails...</p>
+        </div>
+    `);
     
     try {
-        loadingEl.style.display = 'block';
-        
         console.log(`📧 Reading emails for: ${email.email}`);
         const data = await getMessages(email.email, email.token, email.clientId);
         
@@ -833,26 +838,30 @@ async function readSingleEmail(index) {
             content = '<p class="modal-no-data">No emails found.</p>';
         }
         
-        showResultModal(`📧 Mailbox: ${email.email}`, content);
+        // Update modal content
+        document.getElementById('modalBody').innerHTML = content;
         
     } catch (error) {
         console.error('Error reading emails:', error);
-        showResultModal(`❌ Error`, `<p class="modal-error">Failed to read emails: ${escapeHtml(error.message)}</p>`);
-    } finally {
-        loadingEl.style.display = 'none';
+        document.getElementById('modalBody').innerHTML = `<p class="modal-error">Failed to read emails: ${escapeHtml(error.message)}</p>`;
     }
 }
 
-// Get code for single email - show in modal
+// Get code for single email - show in modal with loading
 async function getCodeSingle(index) {
     if (index < 0 || index >= decodedEmails.length) return;
 
     const email = decodedEmails[index];
-    const loadingEl = document.getElementById('loading');
+    
+    // Show modal immediately with loading spinner
+    showResultModal(`🔑 Code: ${email.email}`, `
+        <div class="modal-loading">
+            <div class="spinner"></div>
+            <p>Getting code...</p>
+        </div>
+    `);
     
     try {
-        loadingEl.style.display = 'block';
-        
         console.log(`🔑 Getting code for: ${email.email}`);
         const data = await getCode(email.email, email.token, email.clientId, 'all');
         
@@ -872,13 +881,12 @@ async function getCodeSingle(index) {
             content = `<p class="modal-no-data">No code found for this email.</p>`;
         }
         
-        showResultModal(`🔑 Code: ${email.email}`, content);
+        // Update modal content
+        document.getElementById('modalBody').innerHTML = content;
         
     } catch (error) {
         console.error('Error getting code:', error);
-        showResultModal(`❌ Error`, `<p class="modal-error">Failed to get code: ${escapeHtml(error.message)}</p>`);
-    } finally {
-        loadingEl.style.display = 'none';
+        document.getElementById('modalBody').innerHTML = `<p class="modal-error">Failed to get code: ${escapeHtml(error.message)}</p>`;
     }
 }
 
