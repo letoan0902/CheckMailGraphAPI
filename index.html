@@ -15,22 +15,64 @@
                 <ol>
                     <li>Paste <strong>combo code</strong> (e.g. 14012026ABC123D), OR <strong>email only</strong>, OR full format: <code>email|password|token|client_id</code></li>
                     <li>Click <strong>Decode / Load</strong> to display the email list</li>
-                    <li>Use <strong>Read</strong>, <strong>Code</strong>, or <strong>Format</strong> buttons as needed</li>
+                    <li>Use single-row buttons (Read / Code / Format), OR bulk buttons at the top of the list</li>
+                    <li>Change separator/fields format using the dropdowns to control how Copy/Download outputs are formatted</li>
                 </ol>
             </div>
         </div>
 
         <div class="section">
             <label class="label">🔓 Input (one per line):</label>
-            <textarea id="comboCodeInput" class="textarea-input" placeholder="Combo code:&#10;14012026ABC123D&#10;&#10;Email only (lookup from database):&#10;user@outlook.com&#10;&#10;Full credentials:&#10;email@outlook.com|password|refresh_token|client_id"></textarea>
+            <textarea id="comboCodeInput" class="textarea-input" placeholder="Combo code:&#10;14012026ABC123D&#10;&#10;Email only (lookup from database):&#10;user@outlook.com&#10;&#10;Full credentials (any of these separators work: | : ; , tab):&#10;email@outlook.com|password|refresh_token|client_id&#10;email@outlook.com:password:refresh_token:client_id"></textarea>
             <div class="decode-actions">
                 <button class="btn-action btn-decode" id="decodeBtn">🔓 Decode / Load</button>
+                <div class="api-mode-wrapper">
+                    <label class="label-inline" for="apiMode">API:</label>
+                    <select id="apiMode" class="select-input" title="Graph = graph_messages/graph_code (Microsoft Graph via proxy). OAuth2 = get_messages_oauth2/get_code_oauth2 (IMAP via proxy). Auto tries Graph first, falls back to OAuth2.">
+                        <option value="auto" selected>Auto (Graph → OAuth2)</option>
+                        <option value="graph">Graph API only</option>
+                        <option value="oauth2">OAuth2/IMAP only</option>
+                    </select>
+                </div>
                 <span class="decode-status" id="decodeStatus"></span>
             </div>
         </div>
 
         <div class="section decoded-section" id="decodedSection" style="display: none;">
             <label class="label">✓ Decoded Emails:</label>
+
+            <!-- Bulk controls bar -->
+            <div class="bulk-controls">
+                <div class="bulk-left">
+                    <label class="label-inline" for="separatorSelect">Separator:</label>
+                    <select id="separatorSelect" class="select-input" title="Separator used when copying/downloading credentials">
+                        <option value="|" selected>| (Pipe)</option>
+                        <option value=":">: (Colon)</option>
+                        <option value=";">; (Semicolon)</option>
+                        <option value=",">, (Comma)</option>
+                        <option value=" ">(Space)</option>
+                        <option value="\t">Tab</option>
+                        <option value="custom">Custom…</option>
+                    </select>
+                    <input type="text" id="customSeparator" class="input-text" placeholder="char" maxlength="5" style="display:none;">
+
+                    <label class="label-inline" for="fieldsSelect">Format:</label>
+                    <select id="fieldsSelect" class="select-input" title="Which fields to include in the formatted output">
+                        <option value="full" selected>email · pass · token · client</option>
+                        <option value="all">email · pass · token · client · forward</option>
+                        <option value="ep">email · pass</option>
+                        <option value="epfwd">email · pass · forward</option>
+                        <option value="etc">email · token · client</option>
+                    </select>
+                </div>
+                <div class="bulk-right">
+                    <button class="btn-small btn-read-small" id="readAllBtn" title="Read inbox of every decoded email">📧 Read All</button>
+                    <button class="btn-small btn-code-small" id="codeAllBtn" title="Get verification code for every decoded email">🔑 Code All</button>
+                    <button class="btn-small btn-format-small" id="copyAllBtn" title="Copy all formatted credentials to clipboard">📋 Copy All</button>
+                    <button class="btn-small btn-download-small" id="downloadAllBtn" title="Download all formatted credentials as .txt">💾 Download</button>
+                </div>
+            </div>
+
             <div class="decoded-email-list" id="decodedEmailList">
                 <!-- Email rows will be inserted here -->
             </div>

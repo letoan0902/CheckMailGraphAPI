@@ -1117,3 +1117,107 @@ body {
 
 
 
+
+
+/* ============================================
+   NEW: Inline labels, selects, bulk controls
+   ============================================ */
+.label-inline {
+  font-size: 13px;
+  color: #cbd5e0;
+  margin-right: 6px;
+  white-space: nowrap;
+}
+
+.select-input {
+  background: #2d3748;
+  border: 1px solid #4a5568;
+  color: #ffffff;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: border-color 0.2s ease;
+}
+
+.select-input:focus {
+  outline: none;
+  border-color: #2dd4bf;
+  box-shadow: 0 0 0 2px rgba(45, 212, 191, 0.2);
+}
+
+.input-text {
+  background: #2d3748;
+  border: 1px solid #4a5568;
+  color: #ffffff;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  width: 60px;
+  font-family: "Courier New", monospace;
+  text-align: center;
+}
+
+.input-text:focus {
+  outline: none;
+  border-color: #2dd4bf;
+  box-shadow: 0 0 0 2px rgba(45, 212, 191, 0.2);
+}
+
+.api-mode-wrapper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.decode-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+/* Bulk controls bar */
+.bulk-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: rgba(45, 212, 191, 0.05);
+  border: 1px solid rgba(45, 212, 191, 0.2);
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+
+.bulk-left,
+.bulk-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-download-small {
+  background: #f59e0b;
+  color: #1f2937;
+}
+
+.btn-download-small:hover {
+  background: #d97706;
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.3);
+}
+
+@media (max-width: 768px) {
+  .bulk-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .bulk-left,
+  .bulk-right {
+    justify-content: flex-start;
+  }
+}
